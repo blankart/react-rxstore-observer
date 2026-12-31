@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Action, RxStore } from "rxstore-observer"
-import { InjectorConfig } from '../types'
+import { RxStore } from "rxstore-observer"
+import { AnyRxAction, InjectorConfig } from '../types'
+import useIsomorphicLayoutEffect from '../utils/use-isomorphic-layout-effect'
 
 /**
  * Consumer factory, used to connect existing
@@ -49,10 +50,10 @@ import { InjectorConfig } from '../types'
  */
 const inject = <
     S extends Record<string, any>, 
-    T extends Action, 
+    T extends AnyRxAction, 
     U extends any
 >( store: RxStore<S, T>, injectorConfig: InjectorConfig<S, T, U> ) => {
-    if ( typeof injectorConfig !== 'object' ) {
+    if ( typeof injectorConfig !== 'object' || injectorConfig === null ) {
         throw new Error( 'Parameter passed not a valid injector config. Make sure to return an object.' )
     }
 
@@ -68,31 +69,94 @@ const inject = <
         throw new Error( 'Parameter passed is not a valid store.' )
     }
 
-    const ProviderWithInjectedContext = ( { children }: { children: React.ReactNode } ) => {
+    /**
+     * Runs `setup` and subscribes to the store for one context value.
+     * Returns the function which undoes both.
+     */
+    const connectContext = ( injectorContext: U ) => {
+        const setupCleanup = injectorConfig.setup
+            ? injectorConfig.setup( injectorContext, store.getState, store.dispatch )
+            : undefined
+        let cleanups: Array<() => void> = []
+        let isSubscribed = true
+
+        const runCleanups = () => {
+            const pending = cleanups
+            cleanups = []
+            pending.forEach( cleanup => cleanup() )
+        }
+
+        const unsubscribe = store.subscribe( action => {
+            const { type } = injectorConfig
+            if ( type !== undefined && action.type !== type ) {
+                return
+            }
+
+            runCleanups()
+            const cleanup = injectorConfig.subscribe( injectorContext, action )
+            if ( typeof cleanup === 'function' ) {
+                cleanups.push( cleanup )
+                // `subscribe` may have caused its own teardown.
+                if ( ! isSubscribed ) {
+                    runCleanups()
+                }
+            }
+        } )
+
+        return () => {
+            isSubscribed = false
+            unsubscribe()
+            runCleanups()
+            if ( typeof setupCleanup === 'function' ) {
+                setupCleanup()
+            }
+        }
+    }
+
+    type TeardownRef = React.MutableRefObject<( () => void ) | null>
+
+    const teardown = ( teardownRef: TeardownRef ) => {
+        const current = teardownRef.current
+        teardownRef.current = null
+        if ( current ) {
+            current()
+        }
+    }
+
+    /**
+     * Rendered before the children, so that it is subscribed before any of
+     * them can dispatch while mounting.
+     */
+    const Subscriber = ( { teardownRef }: { teardownRef: TeardownRef } ) => {
         const injectorContext = React.useContext( injectorConfig.context )
-        React.useEffect( () => {
-            let setup = () => true
-            if ( injectorConfig.setup ) {
-                setup = injectorConfig.setup( injectorContext, store.getState, store.dispatch )
-            }
-
-            const unsubscribe = store.subscribe( action => {
-                if ( action.type && action.type !== injectorConfig.type ) {
-                    return
-                }
-
-                injectorConfig.subscribe( injectorContext, action )
-            } )
-
-            return () => {
-                unsubscribe()
-                if ( typeof setup === 'function' ) {
-                    setup()
-                }
-            }
+        useIsomorphicLayoutEffect( () => {
+            teardown( teardownRef )
+            teardownRef.current = connectContext( injectorContext )
         }, [ injectorContext ] )
 
-        return <>{ children }</>
+        return null
+    }
+
+    /**
+     * Rendered after the children, so that it is still subscribed when they
+     * dispatch while unmounting.
+     */
+    const Unsubscriber = ( { teardownRef }: { teardownRef: TeardownRef } ) => {
+        useIsomorphicLayoutEffect( () => () => teardown( teardownRef ), [] )
+
+        return null
+    }
+
+    const ProviderWithInjectedContext = ( { children }: { children?: React.ReactNode } ) => {
+        const teardownRef: TeardownRef = React.useRef<( () => void ) | null>( null )
+
+        return (
+            <>
+                <Subscriber teardownRef={ teardownRef }/>
+                { children }
+                <Unsubscriber teardownRef={ teardownRef }/>
+            </>
+        )
     }
 
     return ProviderWithInjectedContext
