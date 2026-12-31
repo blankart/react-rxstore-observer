@@ -9,14 +9,13 @@ import pkg from './package.json'
 
 const config = {
     input: 'src/index.ts',
-    external: Object.keys( pkg.peerDependencies || {} ).concat( 'react-dom', 'react', 'rxjs', 'rxstore-observer' ),
+    external: Object.keys( pkg.peerDependencies ),
     output: {
         file: "dist/react-rxstore-observer.js",
         format: 'umd',
         name: 'ReactRxStoreObserver',
         globals: {
             react: 'React',
-            'react-dom': 'ReactDOM',
         },
     },
     plugins: [
@@ -27,6 +26,7 @@ const config = {
             babelHelpers: 'runtime',
         } ),
         replace( {
+            preventAssignment: true,
             'process.env.NODE_ENV': JSON.stringify( process.env.NODE_ENV ),
         } ),
         commonjs(),

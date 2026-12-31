@@ -1,7 +1,6 @@
 import * as React from "react"
-import { RxStore, Action } from "rxstore-observer"
-import { RxDispatch } from "rxstore-observer/types/types"
-import { WithConnectProps } from "../types"
+import { RxStore, RxDispatch } from "rxstore-observer"
+import { AnyRxAction, WithConnectProps } from "../types"
 import useStore from "./use-store"
 
 /**
@@ -20,7 +19,7 @@ import useStore from "./use-store"
  *          <>
  *              <div>{ counter }</div>
  *              <button onClick={ increment }>+</button>
- *              <button onClick={ decement }>-</button>
+ *              <button onClick={ decrement }>-</button>
  *          </>
  *      )
  * }
@@ -39,7 +38,7 @@ import useStore from "./use-store"
  */
 const createConnector = <
     S,
-    T extends Action 
+    T extends AnyRxAction 
 >( 
     store: RxStore<S, T>,
 ) => {
@@ -47,8 +46,7 @@ const createConnector = <
         return <D extends Record<string, any>>( mapDispatchFunction: ( dispatch: RxDispatch<T> ) => D ) => {
             return ( Component: React.ComponentType<WithConnectProps<P, M, D>> ) => {
                 const NewComponent: React.FC<P> = props => {
-                    const [ state, setState ] = React.useState( mapSelectorFunction( store.getState() ) )
-                    useStore( store, setState, mapSelectorFunction )
+                    const state = useStore( store, mapSelectorFunction )
                     return <Component { ...props } { ...state } { ...mapDispatchFunction( store.dispatch ) }/> 
                 }
 

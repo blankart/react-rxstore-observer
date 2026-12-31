@@ -1,4 +1,10 @@
-import { ActionType, Action, RxDispatch, RxStore } from 'rxstore-observer'
+import { Action, RxDispatch, RxStore } from 'rxstore-observer'
+
+/**
+ * Action shape accepted by every supported version
+ * of `rxstore-observer`.
+ */
+export type AnyRxAction = Action & Record<string, any>
 
 /**
  * Combined props from original component
@@ -10,14 +16,14 @@ export type WithConnectProps<
     P extends Record<string, any>
 > = M & D & P
 
-export interface InjectorConfig<S, T extends Action, P extends any> {
+export interface InjectorConfig<S, T extends AnyRxAction, P extends any> {
     /**
      * Action type in
      * which the store will subscribe to.
      * If not specified, the injector
      * will subscribe to any action changes.
      */
-    type?: ActionType<T>
+    type?: T[ 'type' ]
     /**
      * An instance of React Context.
      */
@@ -35,6 +41,9 @@ export interface InjectorConfig<S, T extends Action, P extends any> {
      * function will only run everytime it matches the current action
      * type.
      * 
+     * If it returns a function, it will run before
+     * the next call of the subscribe function, and when
+     * the context value changes or the consumer unmounts.
      */
     subscribe: ( p: P, a: T ) => any
     /**

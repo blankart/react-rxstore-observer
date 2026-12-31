@@ -1,5 +1,5 @@
-import * as React from "react"
-import { RxStore, Action, RxDispatch } from "rxstore-observer"
+import { RxStore, RxDispatch } from "rxstore-observer"
+import { AnyRxAction } from "../types"
 import useStore from "./use-store"
 
 /**
@@ -24,7 +24,7 @@ import useStore from "./use-store"
  *          <>
  *              <div>{ counter }</div>
  *              <button onClick={ increment }>+</button>
- *              <button onClick={ decement }>-</button>
+ *              <button onClick={ decrement }>-</button>
  *          </>
  *      )
  * }
@@ -35,14 +35,12 @@ import useStore from "./use-store"
  */
 const createStoreHooks = <
     S extends Record<string, any>,
-    T extends Action,
+    T extends AnyRxAction,
 >(
     store: RxStore<S, T>
 ) => {
     const useSelector = <U>( mapSelectorFunction: ( s: S ) => U ): U => {
-        const [ state, setState ] = React.useState( mapSelectorFunction( store.getState() ) )
-        useStore( store, setState, mapSelectorFunction )
-        return state
+        return useStore( store, mapSelectorFunction )
     }
 
     const useDispatch = (): RxDispatch<T> => {
