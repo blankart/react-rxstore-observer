@@ -12,13 +12,10 @@ describe( 'shallowEqual', () => {
     } )
 
     test( 'Different Dates, Maps, Sets and class instances are not equal', () => {
+        // The value is hidden from Object.keys, without the #private syntax Node 10 lacks.
         class Box {
-            #value: number
             constructor( value: number ) {
-                this.#value = value
-            }
-            get value() {
-                return this.#value
+                Object.defineProperty( this, 'value', { value, enumerable: false } )
             }
         }
 
